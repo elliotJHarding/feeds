@@ -62,6 +62,8 @@ fun BabyDto.toEntity(): BabyEntity = BabyEntity(
     id = checkNotNull(id) { "Server returned a baby without an id" },
     name = name,
     dateOfBirth = dateOfBirth,
+    bedtimeMinute = bedtimeMinute,
+    wakeMinute = wakeMinute,
 )
 
 fun AppUserDto.toEntity(isSelf: Boolean): UserEntity = UserEntity(

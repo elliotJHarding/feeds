@@ -20,14 +20,16 @@ import com.harding.feeds.ui.home.HomeScreen
 import com.harding.feeds.ui.home.HomeViewModel
 import com.harding.feeds.ui.onboarding.OnboardingScreen
 import com.harding.feeds.ui.onboarding.OnboardingViewModel
+import com.harding.feeds.ui.settings.NightWindowScreen
+import com.harding.feeds.ui.settings.NightWindowViewModel
 import com.harding.feeds.ui.settings.ThemeEditorScreen
 import com.harding.feeds.ui.settings.ThemeScreen
 import com.harding.feeds.ui.settings.ThemeViewModel
 import com.harding.feeds.ui.signin.SignInScreen
 
 /**
- * Top level: the phase gate (signed out -> onboarding -> ready) sits above a four-route
- * NavHost (home, charts, theme, and the theme editor). History and feed editing live inside
+ * Top level: the phase gate (signed out -> onboarding -> ready) sits above a five-route
+ * NavHost (home, charts, night window, theme, and the theme editor). History and feed editing live inside
  * home, so the whole app is reachable one gesture from the entry surface.
  */
 @Composable
@@ -56,11 +58,18 @@ private fun ReadyNavHost(container: AppContainer) {
                 vm = viewModel { HomeViewModel(container) },
                 onOpenCharts = { navController.navigate("charts") },
                 onOpenTheme = { navController.navigate("theme") },
+                onOpenNight = { navController.navigate("night") },
             )
         }
         composable("charts") {
             ChartsScreen(
                 vm = viewModel { ChartsViewModel(container) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("night") {
+            NightWindowScreen(
+                vm = viewModel { NightWindowViewModel(container) },
                 onBack = { navController.popBackStack() },
             )
         }

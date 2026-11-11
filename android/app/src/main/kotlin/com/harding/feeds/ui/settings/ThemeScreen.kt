@@ -48,8 +48,8 @@ import com.harding.feeds.ui.theme.foreground
  *
  * Each card is painted in the theme it offers, not in the theme currently in use, and it carries
  * a miniature of the app rather than a strip of swatches: a heading, a line of dim text, the
- * four event accents and the action colour. A parent therefore sees whether the dim text is
- * readable and whether the four accents stay apart before they choose, which a row of swatches
+ * five event accents and the action colour. A parent therefore sees whether the dim text is
+ * readable and whether the five accents stay apart before they choose, which a row of swatches
  * on a common ground cannot show.
  *
  * A tap applies the theme at once. There is no confirm step: the whole screen repaints, which is
@@ -206,7 +206,7 @@ private fun CustomCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (saved) "Change any of the six colours" else "Start from the theme in use",
+                    if (saved) "Change any of the seven colours" else "Start from the theme in use",
                     style = MaterialTheme.typography.bodySmall,
                     color = dim,
                 )

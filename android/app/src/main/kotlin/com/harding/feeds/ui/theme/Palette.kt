@@ -3,14 +3,14 @@ package com.harding.feeds.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Every colour a theme picks. Seven values. The app derives everything else from them - see
+ * Every colour a theme picks. Eight values. The app derives everything else from them - see
  * `schemeFor` and `onColorFor` in Derive.kt.
  *
  * A preset and a hand-made theme are the same type on purpose. One shape gives one code path.
  * A preset therefore cannot reach a look the editor cannot, and a defect cannot hide in a path
  * that only presets use.
  *
- * Six of the seven have a picker. [stop] does not. The editor always starts from a preset, so a
+ * Seven of the eight have a picker. [stop] does not. The editor always starts from a preset, so a
  * custom theme carries that preset's stop colour.
  */
 data class Palette(
@@ -25,12 +25,18 @@ data class Palette(
     /** The R side. */
     val right: Color,
     val bottle: Color,
+    /** Sleep: the nap button, the status card, the charts, and night sleep on the timeline. */
     val nap: Color,
+    /**
+     * A day nap on the timeline: a nap that starts outside the baby's night window. It carries a
+     * sun where night sleep carries the moon, so the two never rest on colour alone.
+     */
+    val dayNap: Color,
     /** The finish/stop state. Material `error`. No picker. */
     val stop: Color,
 ) {
-    /** The four event accents, in the order the editor lists them. */
-    val eventAccents: List<Color> get() = listOf(left, right, bottle, nap)
+    /** The five event accents, in the order the editor lists them. */
+    val eventAccents: List<Color> get() = listOf(left, right, bottle, nap, dayNap)
 
     val isCustom: Boolean get() = id == CUSTOM_ID
 
@@ -46,9 +52,14 @@ data class Palette(
  * [Candlelight] is first, is the default, and holds exactly the colours the app shipped before
  * this screen existed. An upgrade therefore changes nobody's app. `PaletteTest` pins that.
  *
- * Within one preset the four event accents stay apart in hue, for the reason the old `napColor`
- * comment recorded: a nap row must never read as a side. `looksAlike` measures it and
- * `PaletteTest` asserts it.
+ * Within one preset the five event accents stay apart, for the reason the old `napColor` comment
+ * recorded: a nap row must never read as a side. Most pairs differ in hue. The day-nap yellow sits
+ * near R's amber, and near Pine's gold bottle, so it keeps its distance by luminance instead.
+ * `looksAlike` accepts either, and `PaletteTest` asserts it.
+ *
+ * Day nap is a bright yellow on the dark themes and a deep mustard on the light ones, where a
+ * glyph must still reach 4.5:1 on it. [Candlelight] gained its day-nap colour after it shipped;
+ * every colour it had before is unchanged.
  *
  * Across presets the rule is narrower, and it is deliberately narrow: **L is cool and R is
  * warm**, everywhere. A parent who changes theme keeps that much muscle memory, so the letter
@@ -71,6 +82,7 @@ object Presets {
         right = Color(0xFFE6A45C),
         bottle = Color(0xFF9CBF8E),
         nap = Color(0xFFBFA8D9),
+        dayNap = Color(0xFFFAE164),
         stop = Color(0xFFCF7367),
     )
 
@@ -84,6 +96,7 @@ object Presets {
         right = Color(0xFFE6A17E),
         bottle = Color(0xFF7DD192),
         nap = Color(0xFFAE9DE0),
+        dayNap = Color(0xFFFAE164),
         stop = Color(0xFFE08C7A),
     )
 
@@ -100,6 +113,7 @@ object Presets {
         right = Color(0xFFE68A99),
         bottle = Color(0xFF76CCB7),
         nap = Color(0xFFDB95E5),
+        dayNap = Color(0xFFFAE164),
         stop = Color(0xFFE0837E),
     )
 
@@ -120,6 +134,7 @@ object Presets {
         right = Color(0xFFF09C6C),
         bottle = Color(0xFF87C787),
         nap = Color(0xFFCE96D6),
+        dayNap = Color(0xFFFAE164),
         stop = Color(0xFFE07B62),
     )
 
@@ -133,6 +148,7 @@ object Presets {
         right = Color(0xFFEB8975),
         bottle = Color(0xFFE0D87B),
         nap = Color(0xFFC29BDE),
+        dayNap = Color(0xFFD1BC54),
         stop = Color(0xFFDE8570),
     )
 
@@ -150,6 +166,7 @@ object Presets {
         right = Color(0xFFE0A992),
         bottle = Color(0xFF8BC7AE),
         nap = Color(0xFFB69FD6),
+        dayNap = Color(0xFFFAE164),
         stop = Color(0xFFD4837A),
     )
 
@@ -171,6 +188,7 @@ object Presets {
         right = Color(0xFF8F5420),
         bottle = Color(0xFF3F6330),
         nap = Color(0xFF5C4489),
+        dayNap = Color(0xFFA39341),
         stop = Color(0xFF9B3224),
     )
 
@@ -184,6 +202,7 @@ object Presets {
         right = Color(0xFF805924),
         bottle = Color(0xFF2D6B47),
         nap = Color(0xFF693D80),
+        dayNap = Color(0xFF9E8E3F),
         stop = Color(0xFF8E3B34),
     )
 
@@ -197,6 +216,7 @@ object Presets {
         right = Color(0xFF8F4C11),
         bottle = Color(0xFF2E6B33),
         nap = Color(0xFF5B3A9E),
+        dayNap = Color(0xFF9E8E3F),
         stop = Color(0xFFA81F1F),
     )
 

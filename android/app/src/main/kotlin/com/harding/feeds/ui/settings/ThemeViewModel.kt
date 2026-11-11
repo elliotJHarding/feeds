@@ -12,11 +12,11 @@ import com.harding.feeds.ui.theme.ThemePrefs
 import com.harding.feeds.ui.theme.ThemeState
 
 /**
- * The six colours the editor can change, each with the pair of functions that reads it and
+ * The seven colours the editor can change, each with the pair of functions that reads it and
  * writes it back.
  *
- * One list drives the whole editor. Without it the editor would repeat the same row six times,
- * and a seventh colour would mean a seventh copy.
+ * One list drives the whole editor. Without it the editor would repeat the same row seven times,
+ * and an eighth colour would mean an eighth copy.
  *
  * The stop colour is absent on purpose. It has no picker, and a custom theme carries the stop
  * colour of the preset it started from.
@@ -45,7 +45,12 @@ enum class ThemeSlot(
         "Bottle", "Bottle feeds", { it.bottle }, { palette, color -> palette.copy(bottle = color) },
     ),
     NAP(
-        "Nap", "Naps", { it.nap }, { palette, color -> palette.copy(nap = color) },
+        "Nap", "Sleep, and night sleep on the timeline",
+        { it.nap }, { palette, color -> palette.copy(nap = color) },
+    ),
+    DAY_NAP(
+        "Day nap", "Naps between wake time and bedtime",
+        { it.dayNap }, { palette, color -> palette.copy(dayNap = color) },
     ),
 }
 
@@ -89,7 +94,7 @@ class ThemeViewModel(container: AppContainer) : ViewModel() {
 
     /**
      * Opens the editor on the theme the parent can see. Editing a saved custom theme continues
-     * it; editing a preset starts a new custom theme from that preset's own six colours.
+     * it; editing a preset starts a new custom theme from that preset's own seven colours.
      */
     fun beginEdit() {
         val current = store.active
@@ -122,5 +127,6 @@ class ThemeViewModel(container: AppContainer) : ViewModel() {
         right = right,
         bottle = bottle,
         nap = nap,
+        dayNap = dayNap,
     )
 }

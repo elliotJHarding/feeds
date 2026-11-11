@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.harding.feeds.ui.components.BottleGlyph
 import com.harding.feeds.ui.components.ColorSliders
 import com.harding.feeds.ui.components.MoonGlyph
+import com.harding.feeds.ui.components.SunGlyph
 import com.harding.feeds.ui.theme.Palette
 import com.harding.feeds.ui.theme.dimForeground
 import com.harding.feeds.ui.theme.foreground
@@ -53,13 +54,13 @@ import com.harding.feeds.ui.theme.schemeFor
 import com.harding.feeds.ui.theme.toHex
 
 /**
- * Build your own theme from six colours.
+ * Build your own theme from seven colours.
  *
  * The screen paints itself in the draft rather than in the theme in use, so the chrome around
  * the pickers is the preview. Change the background and the page changes under your thumb.
  *
  * Text colours have no picker. The app measures them from the ground instead, so no combination
- * of six choices can hide the words. That is the whole reason the editor can be this free.
+ * of seven choices can hide the words. That is the whole reason the editor can be this free.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,7 +127,7 @@ fun ThemeEditorScreen(vm: ThemeViewModel, onBack: () -> Unit, onSaved: () -> Uni
 }
 
 /**
- * The four event chips as the history list draws them, on the draft's own ground.
+ * The five event chips as the history list draws them, on the draft's own ground.
  *
  * A row of bare swatches would not answer the question that matters: whether the glyph on top of
  * each chip still reads. These are the real chips, with the real derived glyph colour.
@@ -170,6 +171,7 @@ private fun SamplePanel(draft: Palette) {
                 }
                 Chip(draft.bottle) { BottleGlyph(onColorFor(draft.bottle, draft)) }
                 Chip(draft.nap) { MoonGlyph(onColorFor(draft.nap, draft)) }
+                Chip(draft.dayNap) { SunGlyph(onColorFor(draft.dayNap, draft)) }
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier
@@ -205,7 +207,8 @@ private fun Chip(color: Color, content: @Composable () -> Unit) {
  */
 @Composable
 private fun LookAlikeWarning(draft: Palette) {
-    val eventSlots = listOf(ThemeSlot.LEFT, ThemeSlot.RIGHT, ThemeSlot.BOTTLE, ThemeSlot.NAP)
+    val eventSlots =
+        listOf(ThemeSlot.LEFT, ThemeSlot.RIGHT, ThemeSlot.BOTTLE, ThemeSlot.NAP, ThemeSlot.DAY_NAP)
     val clashes = buildList {
         for (first in eventSlots.indices) {
             for (second in first + 1 until eventSlots.size) {

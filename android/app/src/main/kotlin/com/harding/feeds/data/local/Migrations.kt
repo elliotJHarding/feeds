@@ -35,3 +35,19 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         )
     }
 }
+
+/**
+ * v2 -> v3: the night window on a baby.
+ *
+ * Two nullable columns added to `babies`, so no row is copied and nothing is lost. Null is the
+ * correct value for an existing row: it means "not set", and the app then uses its default
+ * window. The next baby pull fills in whatever a parent set on the server.
+ *
+ * The column types match `app/schemas/com.harding.feeds.data.local.FeedsDatabase/3.json`.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `babies` ADD COLUMN `bedtimeMinute` INTEGER")
+        db.execSQL("ALTER TABLE `babies` ADD COLUMN `wakeMinute` INTEGER")
+    }
+}

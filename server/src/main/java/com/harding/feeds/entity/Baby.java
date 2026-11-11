@@ -26,6 +26,12 @@ public class Baby {
 
     private LocalDate dateOfBirth;
 
+    /** Start of the night, in minutes after local midnight. Null until a parent sets it. */
+    private Integer bedtimeMinute;
+
+    /** End of the night, in minutes after local midnight. Null until a parent sets it. */
+    private Integer wakeMinute;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "family_group_uuid", nullable = false)
     private FamilyGroup familyGroup;
@@ -61,6 +67,22 @@ public class Baby {
 
     public void setDateOfBirth(LocalDate dateOfBirth) {
         this.dateOfBirth = dateOfBirth;
+    }
+
+    public Integer getBedtimeMinute() {
+        return bedtimeMinute;
+    }
+
+    public void setBedtimeMinute(Integer bedtimeMinute) {
+        this.bedtimeMinute = bedtimeMinute;
+    }
+
+    public Integer getWakeMinute() {
+        return wakeMinute;
+    }
+
+    public void setWakeMinute(Integer wakeMinute) {
+        this.wakeMinute = wakeMinute;
     }
 
     public FamilyGroup getFamilyGroup() {

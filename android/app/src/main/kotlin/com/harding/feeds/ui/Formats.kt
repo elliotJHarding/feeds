@@ -50,8 +50,9 @@ fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
 val Side.label: String get() = value
 
 /**
- * The four event accents, taken from the palette the parent picked. Each reads at a glance
- * without parsing a letter: L and R differ, a bottle is neither, and a nap is none of them.
+ * The five event accents, taken from the palette the parent picked. Each reads at a glance
+ * without parsing a letter: L and R differ, a bottle is neither, a nap is none of them, and a
+ * day nap is a sunny one.
  *
  * These read `ThemeState.palette`, which is snapshot state. Compose records the read during
  * composition and during draw, so every one of these call sites repaints when the theme
@@ -59,7 +60,7 @@ val Side.label: String get() = value
  * [com.harding.feeds.ui.theme.ThemeState] for why this is global state and not a
  * `CompositionLocal`.
  *
- * A palette keeps its four event accents apart in hue, so a nap row never reads as a side. The
+ * A palette keeps its five event accents apart, so a nap row never reads as a side. The
  * theme editor measures that and warns when a hand-made theme breaks it.
  */
 val Side.sideColor: Color
@@ -68,6 +69,8 @@ val Side.sideColor: Color
 val bottleColor: Color get() = ThemeState.palette.bottle
 
 val napColor: Color get() = ThemeState.palette.nap
+
+val dayNapColor: Color get() = ThemeState.palette.dayNap
 
 /**
  * The text or glyph colour to place on top of an accent.

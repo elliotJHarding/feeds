@@ -113,6 +113,25 @@ Foreground polling: refetch on app open/resume plus a ~15 second poll while the 
   and whether the baby slept through it does not change that number.
 - A sticky **Feeds / Both / Naps** filter sits at the sheet's bottom edge, in the thumb arc when
   the sheet is expanded. The day header drops terms it can no longer count under a filter.
+
+#### Naps view: awake gaps and night sleep
+
+- **Under Naps, the spine shows time awake between naps**, end to start. The useful sleep number
+  is time awake, the same reason the status card's nap block anchors on the nap's end. The rows
+  appear under Naps only: under Both, two kinds of gap row on one spine would read as one
+  measure. They run across the day boundary, so the morning's first nap measures from the end of
+  last night's sleep.
+- **A nap is night sleep when it starts inside the baby's night window**, bedtime to wake time.
+  The rule uses the start only, so a parent can predict it at a glance. Night sleep keeps the
+  moon and the nap purple, which the rest of the app already uses for sleep. A day nap takes a
+  sun and a yellow. The glyph pair carries the split, so the split needs no word and does not
+  rest on colour alone. The day header shows night sleep as its own total.
+- **The night window is family data**, on the baby: `bedtimeMinute` and `wakeMinute` on
+  `BabyDto`, minutes after local midnight. Both parents see the same split, unlike the theme. Null
+  means not set, and the client then uses 19:00 to 07:00. It is set on a screen behind a moon icon
+  in the home top bar, and saves online at once, like creating the baby.
+- A night sleep belongs to the day it started, like any nap. So a day's night total holds the
+  early-morning sleeps of the night before and the evening sleep of that day.
 - Charts, v1: **interval pattern** (gap between feeds / time-of-day view) and **duration trend** (feed minutes per day). Feeds-per-day count and L/R balance are deferred. Naps and a configurable window landed in v2, below.
 
 #### Charts, v2: naps and a window
@@ -179,8 +198,8 @@ One-off import of the existing notes-app history: export/paste the notes text, p
 A parent picks the app's colours on a theme screen, reached from a third icon in the home top
 bar. Nine presets, six dark and three light, plus one hand-made theme.
 
-- A theme is **seven colours**: the background, the chrome accent, the four event accents (L, R,
-  bottle, nap) and the stop colour. A preset and a hand-made theme are the same type, so one code
+- A theme is **eight colours**: the background, the chrome accent, the five event accents (L, R,
+  bottle, nap, day nap) and the stop colour. A preset and a hand-made theme are the same type, so one code
   path serves both.
 - **Text is never picked.** The app derives every foreground by WCAG contrast ratio from the
   ground it sits on, and picks whichever of the theme's two tones reads better. This is what
@@ -199,6 +218,12 @@ bar. Nine presets, six dark and three light, plus one hand-made theme.
   tile carries no colour and is unaffected.
 - A light theme forced a fix: the app draws edge to edge and nothing set the system-bar
   appearance, so white status-bar icons would vanish on a light ground.
+- **Day nap was added after the theme shipped.** Its yellow sits near R's amber, and near Pine's
+  gold bottle, and differs from them in luminance, which `looksAlike` accepts. Each preset's
+  day-nap colour was searched for against the same rules `PaletteTest` and `DeriveTest` apply:
+  glyph contrast of 4.5:1 and no look-alike with any other event accent. Pine is the closest
+  pair, so there the sun and bottle glyphs do most of the work. A custom theme saved before day
+  naps existed takes its base preset's day-nap colour, rather than falling back to the default.
 - The editor **warns and does not refuse.** Two event accents that converge in both hue and
   lightness raise a line of text. Telling a nap row from a side row at 3am is what those colours
   are for, but the choice stays the parent's.
@@ -208,7 +233,8 @@ bar. Nine presets, six dark and three light, plus one hand-made theme.
 - FCM push / background realtime
 - Multiple-baby UI (schema supports it)
 - Feeds-per-day and L/R balance charts, CSV export
-- Nap charts — the charts screen stays feed-only
+- Day naps on the charts. The charts draw every nap in the nap colour; the day and night split
+  is the timeline's only.
 - **Google Home voice for naps.** `GOOGLEHOME.md` records that Gemini does not surface custom
   mode state, so a `last_nap` mode would land in that same gap. The integration already has the
   precedent that a type can stay app-only: bottles are deliberately app-only too. Voice start and

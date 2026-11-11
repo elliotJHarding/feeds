@@ -2,12 +2,13 @@ package com.harding.feeds.ui.home
 
 import com.harding.feeds.data.local.entity.FeedEntity
 import com.harding.feeds.data.local.entity.NapEntity
+import com.harding.feeds.domain.NightWindow
 import com.harding.feeds.ui.components.EventFilter
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Which records the history sheet is showing. */
 /**
  * One row-group in the day timeline. Feeds arrive grouped into sessions (see
  * [groupIntoSessions]); a nap stands alone, because only one event runs at a time so a nap is
@@ -22,14 +23,16 @@ sealed interface TimelineItem {
         override val anchor: Instant get() = session.feeds.first().startTime
     }
 
-    data class Napping(val nap: NapEntity) : TimelineItem {
+    /** [isNight] is fixed when the day is built, from the baby's [NightWindow]. */
+    data class Napping(val nap: NapEntity, val isNight: Boolean) : TimelineItem {
         override val anchor: Instant get() = nap.startTime
     }
 }
 
 /**
- * One day of history. [feeds] and [naps] drive the header totals; [items] is what the list
- * renders.
+ * One day of history. [items] is what the list renders. [feeds] drives the feed totals in the
+ * header, and [naps] drives the awake gaps; the nap totals read [items], which carries the
+ * night split.
  */
 data class DayHistory(
     val date: LocalDate,
@@ -47,8 +50,12 @@ data class DayHistory(
  * stable and sessions are added first - so a nap that starts exactly when a session does reads
  * as following it.
  */
-fun buildTimeline(sessions: List<FeedSession>, naps: List<NapEntity>): List<TimelineItem> =
-    (sessions.map(TimelineItem::Feeding) + naps.map(TimelineItem::Napping))
+fun buildTimeline(
+    sessions: List<FeedSession>,
+    naps: List<NapEntity>,
+    isNight: (NapEntity) -> Boolean = { false },
+): List<TimelineItem> =
+    (sessions.map(TimelineItem::Feeding) + naps.map { TimelineItem.Napping(it, isNight(it)) })
         .sortedByDescending { it.anchor }
 
 /**
@@ -62,6 +69,7 @@ fun buildDayHistory(
     feeds: List<FeedEntity>,
     naps: List<NapEntity>,
     zone: ZoneId = ZoneId.systemDefault(),
+    night: NightWindow = NightWindow.Default,
 ): List<DayHistory> {
     val feedsByDay = feeds.groupBy { it.startTime.atZone(zone).toLocalDate() }
     val napsByDay = naps.groupBy { it.startTime.atZone(zone).toLocalDate() }
@@ -75,7 +83,9 @@ fun buildDayHistory(
                 date = date,
                 feeds = dayFeeds,
                 naps = dayNaps,
-                items = buildTimeline(groupIntoSessions(dayFeeds), dayNaps),
+                items = buildTimeline(groupIntoSessions(dayFeeds), dayNaps) {
+                    night.contains(it.startTime, zone)
+                },
             )
         }
 }
@@ -98,3 +108,20 @@ fun DayHistory.filtered(filter: EventFilter): DayHistory? {
 
 fun List<DayHistory>.filtered(filter: EventFilter): List<DayHistory> =
     mapNotNull { it.filtered(filter) }
+
+/**
+ * How long the baby was awake before each nap, keyed by nap id: this nap's start minus the
+ * next-older nap's end. It runs over every day at once, so the gap into the first sleep of a
+ * day still finds its predecessor in the day before.
+ *
+ * This is end-to-start, unlike the start-to-start feed gap. The useful number for sleep is time
+ * awake, which is what an overtired window works from. An older nap still in progress has no
+ * end, and an overlap or a sub-minute gap is not a gap, so none of those gets an entry.
+ */
+fun awakeGapsBefore(days: List<DayHistory>): Map<String, Duration> = buildMap {
+    days.flatMap { it.naps }.zipWithNext { newer, older ->
+        val olderEnd = older.endTime ?: return@zipWithNext
+        val awake = Duration.between(olderEnd, newer.startTime)
+        if (awake >= Duration.ofMinutes(1)) put(newer.id, awake)
+    }
+}

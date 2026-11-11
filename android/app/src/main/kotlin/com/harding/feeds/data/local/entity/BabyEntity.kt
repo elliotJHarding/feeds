@@ -9,4 +9,8 @@ data class BabyEntity(
     @PrimaryKey val id: Long,
     val name: String,
     val dateOfBirth: LocalDate?,
+    /** Start of the night, in minutes after local midnight. Null until a parent sets it. */
+    val bedtimeMinute: Int? = null,
+    /** End of the night, in minutes after local midnight. Null until a parent sets it. */
+    val wakeMinute: Int? = null,
 )

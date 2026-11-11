@@ -140,6 +140,24 @@ components:
         dateOfBirth:
           type: string
           format: date
+        bedtimeMinute:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1439
+          description: >-
+            Start of the baby's night, as minutes after local midnight (19:00 is 1140). A nap
+            that starts between bedtime and wake time is night sleep. Null means not set, and
+            the client then uses its own default. Shared by the whole group, so both parents
+            see the same split.
+        wakeMinute:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1439
+          description: >-
+            End of the baby's night, as minutes after local midnight (07:00 is 420). Null means
+            not set. See bedtimeMinute.
 
     AppUserDto:
       type: object
@@ -635,6 +653,7 @@ paths:
       tags:
         - Babies
       summary: Update a baby
+      description: Replaces every writable field, so a field left out is cleared. Send the whole baby.
       parameters:
         - name: id
           in: path

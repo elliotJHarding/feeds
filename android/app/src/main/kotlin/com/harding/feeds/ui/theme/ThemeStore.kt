@@ -31,8 +31,7 @@ class ThemeStore(context: Context, private val onThemeChanged: () -> Unit) {
     val custom: Palette? get() = ThemePrefs.readCustom(prefs::getString)
 
     /** The preset the custom theme was built from. It supplies the stop colour and Reset. */
-    val customBase: Palette
-        get() = Presets.byId(prefs.getString(ThemePrefs.KEY_CUSTOM_BASE, null)) ?: Presets.default
+    val customBase: Palette get() = ThemePrefs.baseOf(prefs::getString)
 
     fun applyPreset(palette: Palette) {
         prefs.edit { ThemePrefs.writePreset(palette) { key, value -> putString(key, value) } }
@@ -73,6 +72,7 @@ object ThemePrefs {
     private const val KEY_RIGHT = "custom_right"
     private const val KEY_BOTTLE = "custom_bottle"
     private const val KEY_NAP = "custom_nap"
+    private const val KEY_DAY_NAP = "custom_day_nap"
     private const val KEY_STOP = "custom_stop"
 
     /** Build a custom palette. It takes its stop colour from the preset it was started from. */
@@ -84,6 +84,7 @@ object ThemePrefs {
         right: Color,
         bottle: Color,
         nap: Color,
+        dayNap: Color,
     ) = Palette(
         id = Palette.CUSTOM_ID,
         name = Palette.CUSTOM_NAME,
@@ -93,6 +94,7 @@ object ThemePrefs {
         right = right,
         bottle = bottle,
         nap = nap,
+        dayNap = dayNap,
         stop = base.stop,
     )
 
@@ -112,6 +114,9 @@ object ThemePrefs {
             right = colorAt(KEY_RIGHT, get) ?: return null,
             bottle = colorAt(KEY_BOTTLE, get) ?: return null,
             nap = colorAt(KEY_NAP, get) ?: return null,
+            // A custom theme saved before day naps existed has no day-nap colour. It takes its
+            // base preset's, so an upgrade keeps the theme rather than dropping it to the default.
+            dayNap = colorAt(KEY_DAY_NAP, get) ?: baseOf(get).dayNap,
             stop = colorAt(KEY_STOP, get) ?: return null,
         )
     }
@@ -131,8 +136,13 @@ object ThemePrefs {
         put(KEY_RIGHT, palette.right.toHex())
         put(KEY_BOTTLE, palette.bottle.toHex())
         put(KEY_NAP, palette.nap.toHex())
+        put(KEY_DAY_NAP, palette.dayNap.toHex())
         put(KEY_STOP, palette.stop.toHex())
     }
+
+    /** The preset a custom theme was built from. */
+    fun baseOf(get: (String, String?) -> String?): Palette =
+        Presets.byId(get(KEY_CUSTOM_BASE, null)) ?: Presets.default
 
     private fun colorAt(key: String, get: (String, String?) -> String?): Color? =
         get(key, null)?.let(::hexToColor)

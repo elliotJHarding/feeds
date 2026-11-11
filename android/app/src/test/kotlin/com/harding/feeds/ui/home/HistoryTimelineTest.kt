@@ -5,12 +5,15 @@ import com.harding.feeds.client.models.Side
 import com.harding.feeds.data.local.SyncState
 import com.harding.feeds.data.local.entity.FeedEntity
 import com.harding.feeds.data.local.entity.NapEntity
+import com.harding.feeds.domain.NightWindow
 import com.harding.feeds.ui.components.EventFilter
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,8 +26,10 @@ class HistoryTimelineTest {
     private val zone: ZoneId = ZoneId.of("UTC")
 
     /** 2026-07-23, so the clock times below read as they do in the app. */
-    private fun at(hour: Int, minute: Int = 0): Instant =
-        LocalDate.of(2026, 7, 23).atTime(hour, minute).atZone(zone).toInstant()
+    private fun at(hour: Int, minute: Int = 0): Instant = on(23, hour, minute)
+
+    private fun on(dayOfJuly: Int, hour: Int, minute: Int = 0): Instant =
+        LocalDate.of(2026, 7, dayOfJuly).atTime(hour, minute).atZone(zone).toInstant()
 
     @Test
     fun `a nap between two sessions lands between them`() {
@@ -172,6 +177,52 @@ class HistoryTimelineTest {
         assertTrue(days.filtered(EventFilter.NAPS).isEmpty())
         assertEquals(1, days.filtered(EventFilter.FEEDS).size)
         assertEquals(1, days.filtered(EventFilter.BOTH).size)
+    }
+
+    // Night sleep
+
+    @Test
+    fun `a nap that starts inside the night window is night sleep`() {
+        val day = buildDayHistory(
+            feeds = emptyList(),
+            naps = listOf(nap(at(13), at(14)), nap(at(19, 15), on(24, 2))),
+            zone = zone,
+            night = NightWindow.Default,
+        ).single()
+
+        val (evening, afternoon) = day.items.filterIsInstance<TimelineItem.Napping>()
+        assertTrue(evening.isNight)
+        assertFalse(afternoon.isNight)
+    }
+
+    // Awake gaps
+
+    /**
+     * Awake time runs from one nap's end to the next nap's start, across the day boundary: the
+     * night's last sleep is on yesterday, and the morning's first nap still finds it.
+     */
+    @Test
+    fun `awake time runs from each nap's end to the next nap's start, across days`() {
+        val lastNight = nap(on(22, 19), at(6, 30))
+        val morning = nap(at(9), at(9, 45))
+        val afternoon = nap(at(13), at(14, 30))
+        val days = buildDayHistory(emptyList(), listOf(lastNight, morning, afternoon), zone)
+
+        val awake = awakeGapsBefore(days)
+
+        assertEquals(Duration.ofMinutes(150), awake[morning.id])
+        assertEquals(Duration.ofMinutes(195), awake[afternoon.id])
+        assertEquals(2, awake.size)
+    }
+
+    @Test
+    fun `no awake gap after a nap still in progress, or across an overlap`() {
+        val inProgress = nap(at(9), end = null)
+        val afterInProgress = nap(at(11), at(12))
+        val overlapping = nap(at(11, 30), at(13))
+        val days = buildDayHistory(emptyList(), listOf(inProgress, afterInProgress, overlapping), zone)
+
+        assertTrue(awakeGapsBefore(days).isEmpty())
     }
 
     // Fixtures

@@ -12,6 +12,7 @@ import com.harding.feeds.data.local.entity.NapEntity
 import com.harding.feeds.di.AppContainer
 import com.harding.feeds.domain.ActiveEvent
 import com.harding.feeds.domain.ActiveEventUseCase
+import com.harding.feeds.domain.NightWindow
 import com.harding.feeds.ui.components.EventFilter
 import java.time.Duration
 import java.time.Instant
@@ -94,7 +95,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         combine(
             feedRepository.feedsBetween(from, to),
             napRepository.napsBetween(from, to),
-        ) { feeds, naps -> buildDayHistory(feeds, naps, zone) }
+            baby.map(NightWindow::of),
+        ) { feeds, naps, night -> buildDayHistory(feeds, naps, zone, night) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     }
 

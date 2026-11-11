@@ -37,6 +37,7 @@ public class BabyController implements BabiesApi {
     @Override
     public ResponseEntity<BabyDto> updateBaby(Long id, BabyDto babyDto) {
         return ResponseEntity.ok(babyMapper.toDto(
-                babyService.update(CurrentUser.get(), id, babyDto.getName(), babyDto.getDateOfBirth())));
+                babyService.update(CurrentUser.get(), id, babyDto.getName(), babyDto.getDateOfBirth(),
+                        babyDto.getBedtimeMinute(), babyDto.getWakeMinute())));
     }
 }

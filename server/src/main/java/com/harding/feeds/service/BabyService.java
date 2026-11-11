@@ -33,11 +33,14 @@ public class BabyService {
     }
 
     @Transactional
-    public Baby update(AppUser user, Long id, String name, LocalDate dateOfBirth) {
+    public Baby update(AppUser user, Long id, String name, LocalDate dateOfBirth,
+                       Integer bedtimeMinute, Integer wakeMinute) {
         Baby baby = babyScope.require(user, id);
 
         baby.setName(name);
         baby.setDateOfBirth(dateOfBirth);
+        baby.setBedtimeMinute(bedtimeMinute);
+        baby.setWakeMinute(wakeMinute);
         return babyRepository.save(baby);
     }
 }

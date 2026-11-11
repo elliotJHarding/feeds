@@ -11,6 +11,8 @@ public class BabyMapper {
         return new BabyDto()
                 .id(baby.getId())
                 .name(baby.getName())
-                .dateOfBirth(baby.getDateOfBirth());
+                .dateOfBirth(baby.getDateOfBirth())
+                .bedtimeMinute(baby.getBedtimeMinute())
+                .wakeMinute(baby.getWakeMinute());
     }
 }

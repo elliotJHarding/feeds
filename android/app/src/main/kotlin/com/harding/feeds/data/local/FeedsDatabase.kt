@@ -30,7 +30,7 @@ import com.harding.feeds.data.local.entity.UserEntity
         SyncCursorEntity::class,
         NapSyncCursorEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -65,7 +65,7 @@ abstract class FeedsDatabase : RoomDatabase() {
                 // No fallbackToDestructiveMigration: on a mismatch it would silently wipe the
                 // family's feed history. A crash is better - the data survives on the device
                 // while a fix ships.
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

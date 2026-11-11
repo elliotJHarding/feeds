@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harding.feeds.data.local.entity.FeedEntity
 import com.harding.feeds.data.local.entity.NapEntity
 import com.harding.feeds.ui.components.EventFilterPill
+import com.harding.feeds.ui.components.MoonGlyph
 import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -71,7 +72,12 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(vm: HomeViewModel, onOpenCharts: () -> Unit, onOpenTheme: () -> Unit) {
+fun HomeScreen(
+    vm: HomeViewModel,
+    onOpenCharts: () -> Unit,
+    onOpenTheme: () -> Unit,
+    onOpenNight: () -> Unit,
+) {
     val now by rememberNow()
     val baby by vm.baby.collectAsStateWithLifecycle()
     val activeEvent by vm.activeEvent.collectAsStateWithLifecycle()
@@ -158,6 +164,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenCharts: () -> Unit, onOpenTheme: () -> U
             TopBar(
                 onOpenCharts = onOpenCharts,
                 onOpenTheme = onOpenTheme,
+                onOpenNight = onOpenNight,
                 onInvite = {
                     showInvite = true
                     vm.loadInviteCode()
@@ -217,6 +224,7 @@ private sealed interface EditTarget {
 private fun TopBar(
     onOpenCharts: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenNight: () -> Unit,
     onInvite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -236,6 +244,9 @@ private fun TopBar(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionIcon(onClick = onOpenCharts, description = "Charts") { ChartGlyph(it) }
+            ActionIcon(onClick = onOpenNight, description = "Bedtime and wake time") {
+                MoonGlyph(it, glyphSize = 18.dp)
+            }
             ActionIcon(onClick = onOpenTheme, description = "Theme") { ThemeGlyph(it) }
             ActionIcon(onClick = onInvite, description = "Invite partner") { InviteGlyph(it) }
         }

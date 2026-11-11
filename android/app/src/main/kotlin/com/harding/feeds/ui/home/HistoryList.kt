@@ -38,10 +38,12 @@ import com.harding.feeds.ui.bottleColor
 import com.harding.feeds.ui.components.BottleGlyph
 import com.harding.feeds.ui.components.EventFilter
 import com.harding.feeds.ui.components.MoonGlyph
+import com.harding.feeds.ui.components.SunGlyph
 import com.harding.feeds.ui.dayLabel
 import com.harding.feeds.ui.formatClockTime
 import com.harding.feeds.ui.formatHoursMinutes
 import com.harding.feeds.ui.label
+import com.harding.feeds.ui.dayNapColor
 import com.harding.feeds.ui.napColor
 import com.harding.feeds.ui.onAccent
 import com.harding.feeds.ui.sideColor
@@ -68,6 +70,13 @@ import java.time.LocalDate
  * two different scales in one scrolling list is precisely what "bars compare with bars" exists
  * to prevent. Naps use the dot row instead, the encoding this file already reserves for
  * hours-scale magnitudes that must stay quieter than the feed bars.
+ *
+ * Under the Naps filter, the spine carries the time awake between naps instead, end-to-start
+ * (see [awakeGapsBefore]). Those rows appear under Naps only: under Both, two kinds of gap
+ * row on one spine would read as one measure. A nap that starts inside the baby's night window
+ * is night sleep and keeps the moon and the nap colour; any other nap is a day nap and takes a
+ * sun and the day-nap colour. So the first sleep of the night stands out from the day's naps,
+ * and so do the wakings between night sleeps.
  *
  * Each feed row carries a duration bar with a fixed cap, so bars compare with bars and a
  * given length means the same thing next week as it does today.
@@ -102,6 +111,8 @@ fun HistoryList(
         }
     }
 
+    val awakeBefore = remember(days) { awakeGapsBefore(days) }
+
     if (days.isEmpty()) {
         Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.TopCenter) {
             Text(
@@ -132,12 +143,20 @@ fun HistoryList(
                         // because the list runs newest-first. For a day's last session this is
                         // the overnight gap, landing just above the previous day's header.
                         gapsBefore[session.feeds.last().id]?.let { gap ->
-                            item(key = "gap-${session.feeds.last().id}") { SessionGap(gap) }
+                            item(key = "gap-${session.feeds.last().id}") { GapRow(gap) }
                         }
                     }
 
-                    is TimelineItem.Napping ->
-                        item(key = "nap-${entry.nap.id}") { NapCard(entry.nap, onNapTap) }
+                    is TimelineItem.Napping -> {
+                        val nap = entry.nap
+                        item(key = "nap-${nap.id}") { NapCard(nap, entry.isNight, onNapTap) }
+                        // Below the card, like the feed gap: the time awake before this nap.
+                        if (filter == EventFilter.NAPS) {
+                            awakeBefore[nap.id]?.let { awake ->
+                                item(key = "awake-${nap.id}") { GapRow(awake) }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -190,11 +209,18 @@ private fun daySummary(day: DayHistory): String {
         if (bottleMl > 0) terms += "$bottleMl ml"
     }
 
-    if (day.naps.isNotEmpty()) {
-        terms += counted(day.naps.size, "nap")
+    // Night sleep is summed apart from the day's naps. One total would hide the number a
+    // parent wants, which is how much the baby slept in the day.
+    val (nightSleeps, dayNaps) =
+        day.items.filterIsInstance<TimelineItem.Napping>().partition { it.isNight }
+    if (dayNaps.isNotEmpty()) {
+        terms += counted(dayNaps.size, "nap")
         // "slept" rather than a bare duration, so the term self-describes next to the feed
         // total without having to relabel that one.
-        terms += "slept ${formatHoursMinutes(completedNapTotal(day.naps))}"
+        terms += "slept ${formatHoursMinutes(completedNapTotal(dayNaps.map { it.nap }))}"
+    }
+    if (nightSleeps.isNotEmpty()) {
+        terms += "night ${formatHoursMinutes(completedNapTotal(nightSleeps.map { it.nap }))}"
     }
 
     return terms.joinToString(" · ")
@@ -236,7 +262,7 @@ private fun PauseRow(pause: Duration) {
 // cards' inner edge (card margin + inner row padding) so gap values share a rail with the
 // duration labels; the fixed label column gives the dot rows a common origin.
 @Composable
-private fun SessionGap(gap: Duration) {
+private fun GapRow(gap: Duration) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.End,
@@ -254,7 +280,8 @@ private fun SessionGap(gap: Duration) {
  * moon chip, and a clock range, which gap rows have none of.
  */
 @Composable
-private fun NapCard(nap: NapEntity, onNapTap: (NapEntity) -> Unit) {
+private fun NapCard(nap: NapEntity, isNight: Boolean, onNapTap: (NapEntity) -> Unit) {
+    val accent = if (isNight) napColor else dayNapColor
     Column(
         Modifier
             .fillMaxWidth()
@@ -272,9 +299,9 @@ private fun NapCard(nap: NapEntity, onNapTap: (NapEntity) -> Unit) {
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(26.dp).clip(CircleShape).background(napColor),
+                modifier = Modifier.size(26.dp).clip(CircleShape).background(accent),
             ) {
-                MoonGlyph(onAccent(napColor))
+                if (isNight) MoonGlyph(onAccent(accent)) else SunGlyph(onAccent(accent))
             }
             Spacer(Modifier.width(12.dp))
 
@@ -294,7 +321,7 @@ private fun NapCard(nap: NapEntity, onNapTap: (NapEntity) -> Unit) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 if (end == null) {
                     Text(
-                        "napping",
+                        if (isNight) "asleep" else "napping",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -304,7 +331,7 @@ private fun NapCard(nap: NapEntity, onNapTap: (NapEntity) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        DotRow(slept, napColor)
+                        DotRow(slept, accent)
                         Spacer(Modifier.width(8.dp))
                         DurationLabel(slept, MaterialTheme.colorScheme.onSurfaceVariant)
                     }

@@ -27,6 +27,7 @@ class ThemePrefsTest {
         right = Color(0xFFE08A5F),
         bottle = Color(0xFFA8CC7A),
         nap = Color(0xFFAC96E2),
+        dayNap = Color(0xFFF2D86A),
     )
 
     @Test
@@ -42,7 +43,7 @@ class ThemePrefsTest {
     }
 
     @Test
-    fun `a custom theme survives the round trip with all seven colours`() {
+    fun `a custom theme survives the round trip with all eight colours`() {
         ThemePrefs.writeCustom(handMade, Presets.Moonlight, put)
 
         assertEquals(handMade, ThemePrefs.read(get))
@@ -79,6 +80,18 @@ class ThemePrefsTest {
 
         assertNull(ThemePrefs.readCustom(get))
         assertEquals(Presets.Candlelight, ThemePrefs.read(get))
+    }
+
+    /**
+     * Day naps arrived after custom themes did. A parent who saved one before must keep it, with
+     * the day-nap colour of the preset it came from, rather than lose it to the default.
+     */
+    @Test
+    fun `a custom theme saved before day naps existed keeps its colours and takes the base day nap`() {
+        ThemePrefs.writeCustom(handMade, Presets.Moonlight, put)
+        stored.remove("custom_day_nap")
+
+        assertEquals(handMade.copy(dayNap = Presets.Moonlight.dayNap), ThemePrefs.read(get))
     }
 
     @Test
