@@ -3,21 +3,25 @@ package com.harding.feeds.ui.charts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harding.feeds.di.AppContainer
+import com.harding.feeds.domain.NightWindow
 import com.harding.feeds.ui.components.EventFilter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Chart state: the window, the filter, and the series for both.
+ * Chart state: the window, the filter, the trend series, and the day view of each day.
  *
  * The series themselves are pure functions in ChartSeries.kt, where the tests can reach them.
  * This class only holds the two choices and wires Room to them.
@@ -35,6 +39,8 @@ class ChartsViewModel(container: AppContainer) : ViewModel() {
      * which is a separate piece of work.
      */
     enum class Window(val days: Long, val label: String) {
+        /** The day view: one day against the usual day. See DaySeries.kt. */
+        DAY(1, "1d"),
         WEEK(7, "7d"),
         FORTNIGHT(14, "14d"),
         MONTH(30, "30d"),
@@ -42,7 +48,7 @@ class ChartsViewModel(container: AppContainer) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
 
-    private val windowState = MutableStateFlow(Window.FORTNIGHT)
+    private val windowState = MutableStateFlow(Window.DAY)
     val window: StateFlow<Window> = windowState.asStateFlow()
 
     private val filterState = MutableStateFlow(EventFilter.BOTH)
@@ -59,15 +65,9 @@ class ChartsViewModel(container: AppContainer) : ViewModel() {
     val data: StateFlow<ChartData> = windowState
         .flatMapLatest { window ->
             val days = daysFor(window)
-            // One day of slack on the leading edge. Both range queries filter on startTime
-            // alone, so a nap that began the night before the window would otherwise vanish
-            // from the first column - and a nap is hours long, so the hole would show.
-            val from = days.first().minusDays(1).atStartOfDay(zone).toInstant()
-            val to = days.last().plusDays(1).atStartOfDay(zone).toInstant()
-
             combine(
-                container.feedRepository.feedsBetween(from, to),
-                container.napRepository.napsBetween(from, to),
+                container.feedRepository.feedsBetween(from(days), to(days)),
+                container.napRepository.napsBetween(from(days), to(days)),
             ) { feeds, naps -> buildChartData(days, feeds, naps, Instant.now(), zone) }
         }
         .stateIn(
@@ -75,6 +75,40 @@ class ChartsViewModel(container: AppContainer) : ViewModel() {
             SharingStarted.WhileSubscribed(5_000),
             emptyChartData(daysFor(Window.FORTNIGHT)),
         )
+
+    private val night = container.babyRepository.babies().map { NightWindow.of(it.firstOrNull()) }
+
+    /** Today's view draws a "now" line and counts "so far", so it moves on once a minute. */
+    private val minutes = flow {
+        while (true) {
+            emit(Unit)
+            delay(60_000)
+        }
+    }
+
+    /** The day view's pages. It has its own span of days, so it does not follow the window. */
+    val days: StateFlow<DayViews> = dayViewDates(LocalDate.now(zone)).let { days ->
+        combine(
+            container.napRepository.napsBetween(from(days), to(days)),
+            night,
+            minutes,
+        ) { naps, night, _ -> buildDayViews(naps, night, zone, Instant.now()) }
+    }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            DayViews(emptyList(), dayAxis(NightWindow.Default)),
+        )
+
+    /**
+     * One day of slack on the leading edge. Both range queries filter on startTime alone, so a
+     * nap that began the night before the window would otherwise vanish from the first column -
+     * and a nap is hours long, so the hole would show. The day view needs the same night for the
+     * first day's wake-up.
+     */
+    private fun from(days: List<LocalDate>) = days.first().minusDays(1).atStartOfDay(zone).toInstant()
+
+    private fun to(days: List<LocalDate>) = days.last().plusDays(1).atStartOfDay(zone).toInstant()
 
     private fun daysFor(window: Window): List<LocalDate> =
         LocalDate.now(zone).let { today -> (window.days - 1 downTo 0L).map(today::minusDays) }

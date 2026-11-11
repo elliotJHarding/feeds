@@ -154,6 +154,59 @@ Foreground polling: refetch on app open/resume plus a ~15 second poll while the 
   the window and lets the day clamp trim it. Without that an overnight nap on the leading edge
   vanished whole.
 
+#### Charts, v3: the day view
+
+The question is: when does he usually nap, and how does this day compare? The answer is a new
+window, **1d**, first in the picker and the default. A longer window shows the v2 trends with no
+change. The picker is the one control that switches, so the screen has no tabs.
+
+- **One page per day for the last 30 days, opening on today.** Arrows or a swipe change the day.
+  The Feeds / Both / Naps pill shows on the trends only, because 1d is about sleep.
+- **Time runs down the screen**, from an hour before wake time to an hour after bedtime. That
+  range holds every day nap by definition, and one range for all days keeps the chart still on a
+  swipe. Two lanes share one scale: the usual day in grey, and the day in colour, with night sleep
+  purple at the two ends and the day naps yellow. The guidance calls this an emphasis chart, and
+  a shift in position shows an early, late, short or long nap before any number is read. Only the
+  grey lane has a heading. Yellow and purple mean day nap and night everywhere in the app.
+- **Every nap and wake window has a label** with its length and the difference from usual, as
+  "40m · 11m shorter". The words are neutral and use text colour, not red or green, because a
+  longer nap is not always a better nap. Less than 5 minutes from usual shows the length alone: a
+  blank says "as usual", and the only other blank is beside a nap marked "extra", which says why.
+- **Three numbers at the top** give the day against the usual: day sleep, average nap and average
+  wake window. On today they count up to now, against the usual up to the same clock time, and
+  the tile says "usual by now", so a morning never reads as a short day.
+- On today, a now line shows where the day stops, and the wake window in progress shows "so far"
+  with its usual length. After an hour past bedtime the window is no longer open: he is in bed,
+  and the bed is not logged yet.
+- **Each element answers one of the three questions or it is not there.** The first build had a
+  nap count, a legend, woke and bed times as text, "wake-up not logged", "next nap usually …",
+  a caption line, a tap for detail, and Day / Trends tabs. It felt cramped. Each one either
+  answered no question or repeated what a bar already shows, so each one went.
+
+**Measured against 338 real naps from 12 Sep to 6 Nov**, deciding the rules (`ui/charts/DaySeries.kt`):
+
+- **Usual is the 14 days before the day**, so a day is never measured against what came after
+  it. The pattern at four months moves week by week, so a short span gives the truer usual, and
+  14 real days held 8 with the usual nap count.
+- **Usual is the median, not the mean.** Some logged naps are 0 to 5 minutes long, and some days
+  have holes in the logging. These move a mean a long way and a median hardly at all. A day with no
+  naps logged is a logging hole, so it is not part of the usual. Today is never part of it.
+- **A nap is compared by its time of day, not by its order.** In 14 days, a day had 3 to 7 day
+  naps, mostly 4 or 5, so one extra catnap moved every later nap by one place. The usual naps come
+  from the days with the median nap count, where nap 2 is the same nap each time. Each nap then
+  pairs with the nearest usual nap, in time order and within 90 minutes. A nap with no partner is
+  an "extra". On real data this gave usual naps at 09:20, 11:51, 14:32 and 17:08, and the three
+  catnaps of 23 Oct showed as extras while the four main naps still matched.
+- **A wake window is compared only between neighbouring usual events.** The window after an extra
+  catnap is not the window that usually comes there, so it shows its length only.
+- **The morning wake-up is often not logged.** On 9 of 14 days the last night sleep ended near
+  midnight, and the next record was the first nap. So the wake-up counts only when the night's
+  last sleep ends no more than 3 hours before wake time. Otherwise the wake-up is unknown: the
+  first wake window has no label and is not part of any average. The Naps timeline still shows
+  the long gap. It is a known follow-up.
+- A usual day needs 3 days with the median nap count. With fewer, the chart shows the day alone
+  and says that too few days are logged.
+
 **Measured against 1,102 real feeds over 69 days**, deciding what is worth charting at all:
 
 - The night is where the signal is. The mean gap between night feeds roughly doubled over ten
@@ -233,8 +286,8 @@ bar. Nine presets, six dark and three light, plus one hand-made theme.
 - FCM push / background realtime
 - Multiple-baby UI (schema supports it)
 - Feeds-per-day and L/R balance charts, CSV export
-- Day naps on the charts. The charts draw every nap in the nap colour; the day and night split
-  is the timeline's only.
+- Day naps on the Trends charts. Trends draws every nap in the nap colour; the day and night
+  split is on the timeline and the Day tab only.
 - **Google Home voice for naps.** `GOOGLEHOME.md` records that Gemini does not surface custom
   mode state, so a `last_nap` mode would land in that same gap. The integration already has the
   precedent that a type can stay app-only: bottles are deliberately app-only too. Voice start and

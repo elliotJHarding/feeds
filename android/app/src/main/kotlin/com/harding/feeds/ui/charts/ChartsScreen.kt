@@ -58,7 +58,9 @@ import java.time.LocalDate
 import kotlin.math.ceil
 
 /**
- * Charts over a chosen window, filtered to feeds, naps or both.
+ * Charts over a chosen window. 1d, the default, is one day's sleep against the usual day - see
+ * [DayPages]. A longer window shows its trends, filtered to feeds, naps or both. The window picker
+ * is the one control that switches between them, so the screen needs no tabs.
  *
  * The time-of-day plot is the one that carries the reading: each event drawn at its time of day
  * per day column, so the empty vertical space between marks IS the gap. Naps are wide bands
@@ -75,13 +77,7 @@ import kotlin.math.ceil
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChartsScreen(vm: ChartsViewModel, onBack: () -> Unit) {
-    val data by vm.data.collectAsStateWithLifecycle()
-    val filter by vm.filter.collectAsStateWithLifecycle()
     val window by vm.window.collectAsStateWithLifecycle()
-
-    val showFeeds = filter != EventFilter.NAPS
-    val showNaps = filter != EventFilter.FEEDS
-    val span = window.label
 
     Scaffold(
         topBar = {
@@ -98,83 +94,101 @@ fun ChartsScreen(vm: ChartsViewModel, onBack: () -> Unit) {
             )
         },
     ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-        ) {
-            EventFilterPill(
-                selected = filter,
-                onSelect = vm::selectFilter,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-            Spacer(Modifier.height(16.dp))
+        val body = Modifier.fillMaxSize().padding(padding)
+        if (window == ChartsViewModel.Window.DAY) {
+            val days by vm.days.collectAsStateWithLifecycle()
+            DayPages(days, body)
+        } else {
+            TrendsTab(vm, window, body)
+        }
+    }
+}
 
-            Legend(filter)
-            Spacer(Modifier.height(16.dp))
+@Composable
+private fun TrendsTab(vm: ChartsViewModel, window: ChartsViewModel.Window, modifier: Modifier) {
+    val data by vm.data.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
 
-            SectionHeader(
-                title = "Time of day",
-                caption = when (filter) {
-                    EventFilter.FEEDS ->
-                        "Each mark is a feed at its time of day - vertical gaps show the interval pattern"
-                    EventFilter.NAPS -> "Each band is a nap at its time of day"
-                    EventFilter.BOTH -> "Feeds as marks, naps as bands behind them"
-                },
-            )
-            TimeOfDayChart(data, filter, Modifier.fillMaxWidth().height(320.dp))
+    val showFeeds = filter != EventFilter.NAPS
+    val showNaps = filter != EventFilter.FEEDS
+    val span = window.label
 
-            if (showFeeds) {
-                Spacer(Modifier.height(32.dp))
-                SectionHeader("Feed minutes per day", "Total time feeding per day over $span")
-                if (!data.minutesPerDay.map { it.total }.hasReading()) {
-                    EmptyNote("No feed minutes logged in the last $span")
-                } else {
-                    FeedMinutesChart(data, Modifier.fillMaxWidth().height(220.dp))
-                }
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 16.dp),
+    ) {
+        EventFilterPill(
+            selected = filter,
+            onSelect = vm::selectFilter,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+        Spacer(Modifier.height(16.dp))
 
-                Spacer(Modifier.height(32.dp))
-                SectionHeader("Average feed length", "Mean length of each day's feeds over $span")
-                if (!data.avgMinutesPerDay.hasReading()) {
-                    EmptyNote("No feed lengths recorded in the last $span")
-                } else {
-                    TrendChart(
-                        days = data.days,
-                        values = data.avgMinutesPerDay,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.fillMaxWidth().height(220.dp),
-                    )
-                }
-            }
+        Legend(filter)
+        Spacer(Modifier.height(16.dp))
 
-            if (showNaps) {
-                Spacer(Modifier.height(32.dp))
-                SectionHeader("Slept minutes per day", "Total time asleep per day over $span")
-                // An axis with no bars under it reads as broken. Say why instead.
-                if (!data.sleptMinutesPerDay.hasReading()) {
-                    EmptyNote("No nap minutes logged in the last $span")
-                } else {
-                    SleptMinutesChart(data, Modifier.fillMaxWidth().height(220.dp))
-                }
+        SectionHeader(
+            title = "Time of day",
+            caption = when (filter) {
+                EventFilter.FEEDS ->
+                    "Each mark is a feed at its time of day - vertical gaps show the interval pattern"
+                EventFilter.NAPS -> "Each band is a nap at its time of day"
+                EventFilter.BOTH -> "Feeds as marks, naps as bands behind them"
+            },
+        )
+        TimeOfDayChart(data, filter, Modifier.fillMaxWidth().height(320.dp))
 
-                Spacer(Modifier.height(32.dp))
-                SectionHeader("Average nap length", "Mean length of each day's naps over $span")
-                if (!data.avgNapMinutesPerDay.hasReading()) {
-                    EmptyNote("No nap lengths recorded in the last $span")
-                } else {
-                    TrendChart(
-                        days = data.days,
-                        values = data.avgNapMinutesPerDay,
-                        color = napColor,
-                        modifier = Modifier.fillMaxWidth().height(220.dp),
-                    )
-                }
+        if (showFeeds) {
+            Spacer(Modifier.height(32.dp))
+            SectionHeader("Feed minutes per day", "Total time feeding per day over $span")
+            if (!data.minutesPerDay.map { it.total }.hasReading()) {
+                EmptyNote("No feed minutes logged in the last $span")
+            } else {
+                FeedMinutesChart(data, Modifier.fillMaxWidth().height(220.dp))
             }
 
             Spacer(Modifier.height(32.dp))
+            SectionHeader("Average feed length", "Mean length of each day's feeds over $span")
+            if (!data.avgMinutesPerDay.hasReading()) {
+                EmptyNote("No feed lengths recorded in the last $span")
+            } else {
+                TrendChart(
+                    days = data.days,
+                    values = data.avgMinutesPerDay,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                )
+            }
         }
+
+        if (showNaps) {
+            Spacer(Modifier.height(32.dp))
+            SectionHeader("Slept minutes per day", "Total time asleep per day over $span")
+            // An axis with no bars under it reads as broken. Say why instead.
+            if (!data.sleptMinutesPerDay.hasReading()) {
+                EmptyNote("No nap minutes logged in the last $span")
+            } else {
+                SleptMinutesChart(data, Modifier.fillMaxWidth().height(220.dp))
+            }
+
+            Spacer(Modifier.height(32.dp))
+            SectionHeader("Average nap length", "Mean length of each day's naps over $span")
+            if (!data.avgNapMinutesPerDay.hasReading()) {
+                EmptyNote("No nap lengths recorded in the last $span")
+            } else {
+                TrendChart(
+                    days = data.days,
+                    values = data.avgNapMinutesPerDay,
+                    color = napColor,
+                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(32.dp))
     }
 }
 
@@ -198,7 +212,7 @@ private fun EmptyNote(text: String) {
     )
 }
 
-/** 7d / 14d / 30d, in the app bar. The cap is measured - see [ChartsViewModel.Window]. */
+/** 1d / 7d / 14d / 30d, in the app bar. The cap is measured - see [ChartsViewModel.Window]. */
 @Composable
 private fun WindowPicker(selected: ChartsViewModel.Window, onSelect: (ChartsViewModel.Window) -> Unit) {
     Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
