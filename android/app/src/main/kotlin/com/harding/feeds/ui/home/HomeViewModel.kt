@@ -16,7 +16,6 @@ import com.harding.feeds.domain.NightWindow
 import com.harding.feeds.ui.components.EventFilter
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -88,13 +87,15 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * than in the list composable: it is a pure function, so it is testable without Compose
      * test infrastructure this project does not carry, and it recomputes per Room emission
      * instead of per frame.
+     *
+     * All history, back to the first feed: Room holds every event from the first sync, and the
+     * list is lazy, so a year of events costs one query and an in-memory pass, not a long draw.
      */
     val history: StateFlow<List<DayHistory>> = run {
-        val from = LocalDate.now(zone).minusDays(HISTORY_DAYS).atStartOfDay(zone).toInstant()
         val to = Instant.now().plus(Duration.ofDays(2))
         combine(
-            feedRepository.feedsBetween(from, to),
-            napRepository.napsBetween(from, to),
+            feedRepository.feedsBetween(Instant.EPOCH, to),
+            napRepository.napsBetween(Instant.EPOCH, to),
             baby.map(NightWindow::of),
         ) { feeds, naps, night -> buildDayHistory(feeds, naps, zone, night) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -231,7 +232,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private companion object {
-        const val HISTORY_DAYS = 30L
         const val DEFAULT_BOTTLE_ML = 100
     }
 }

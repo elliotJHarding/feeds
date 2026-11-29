@@ -48,6 +48,8 @@ class DaySeriesTest {
         assertEquals(minutes("07:05"), day.woke)
         assertEquals(listOf(span("09:00-09:40")), day.naps)
         assertEquals(minutes("19:30"), day.bed)
+        // The night sleeps that start on the day, the evening one past midnight included.
+        assertEquals(spans("02:50-07:05") + Span(minutes("19:30"), 25 * 60), day.nights)
     }
 
     /** The real data has this on most days: the log stops at a night feed, then the first nap. */
@@ -117,8 +119,9 @@ class DaySeriesTest {
 
         val view = buildDayView(today, fourNapDays, now = minutes("13:30"))
 
-        assertEquals(DayStats(slept = 85, meanNap = 42, meanAwake = 122), view.stats)
-        assertEquals(DayStats(slept = 90, meanNap = 45, meanAwake = 120), view.usualStats)
+        // Awake counts the window still open at 13:30: 2h before the first nap, 2h05m between, 1h now.
+        assertEquals(DayStats(daySleep = 85, nightSleep = 0, awake = 305), view.stats)
+        assertEquals(DayStats(daySleep = 90, nightSleep = 0, awake = 290), view.usualStats)
         assertEquals(WakeComparison(span("12:30-13:30"), usual = 110, open = true), view.wakes.last())
     }
 

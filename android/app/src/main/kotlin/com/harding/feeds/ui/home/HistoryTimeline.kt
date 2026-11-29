@@ -3,6 +3,7 @@ package com.harding.feeds.ui.home
 import com.harding.feeds.data.local.entity.FeedEntity
 import com.harding.feeds.data.local.entity.NapEntity
 import com.harding.feeds.domain.NightWindow
+import com.harding.feeds.ui.charts.sleepDay
 import com.harding.feeds.ui.components.EventFilter
 import java.time.Duration
 import java.time.Instant
@@ -33,12 +34,17 @@ sealed interface TimelineItem {
  * One day of history. [items] is what the list renders. [feeds] drives the feed totals in the
  * header, and [naps] drives the awake gaps; the nap totals read [items], which carries the
  * night split.
+ *
+ * [awake] is the day's total of finished wake windows, by the day chart's rule (see
+ * [com.harding.feeds.ui.charts.sleepDay]), so the header and the chart give one number. That rule
+ * leaves out a morning wake-up that was not logged, rather than count the night as awake.
  */
 data class DayHistory(
     val date: LocalDate,
     val feeds: List<FeedEntity>,
     val naps: List<NapEntity>,
     val items: List<TimelineItem>,
+    val awake: Duration = Duration.ZERO,
 )
 
 /**
@@ -70,6 +76,7 @@ fun buildDayHistory(
     naps: List<NapEntity>,
     zone: ZoneId = ZoneId.systemDefault(),
     night: NightWindow = NightWindow.Default,
+    now: Instant = Instant.now(),
 ): List<DayHistory> {
     val feedsByDay = feeds.groupBy { it.startTime.atZone(zone).toLocalDate() }
     val napsByDay = naps.groupBy { it.startTime.atZone(zone).toLocalDate() }
@@ -86,6 +93,9 @@ fun buildDayHistory(
                 items = buildTimeline(groupIntoSessions(dayFeeds), dayNaps) {
                     night.contains(it.startTime, zone)
                 },
+                awake = Duration.ofMinutes(
+                    sleepDay(date, naps, night, zone, now).wakeWindows.sumOf { it.length }.toLong(),
+                ),
             )
         }
 }

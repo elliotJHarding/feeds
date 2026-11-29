@@ -4,6 +4,7 @@ import com.harding.feeds.client.models.FeedType
 import com.harding.feeds.client.models.Side
 import com.harding.feeds.data.local.entity.FeedEntity
 import com.harding.feeds.data.local.entity.NapEntity
+import com.harding.feeds.domain.NightWindow
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -50,8 +51,11 @@ data class ChartData(
     val avgMinutesPerDay: List<Int?>,
     val napSegments: List<NapSegment>,
     val sleptMinutesPerDay: List<Int>,
-    /** Mean length of completed naps started on each day; null where a day has no naps. */
-    val avgNapMinutesPerDay: List<Int?>,
+    /**
+     * Each day's finished wake windows, by the day view's rule (see [sleepDay]). Null where a day
+     * has none known, so a logging hole draws no bar rather than a zero.
+     */
+    val awakeMinutesPerDay: List<Int?>,
 )
 
 fun emptyChartData(days: List<LocalDate>) = ChartData(
@@ -61,7 +65,7 @@ fun emptyChartData(days: List<LocalDate>) = ChartData(
     avgMinutesPerDay = List(days.size) { null },
     napSegments = emptyList(),
     sleptMinutesPerDay = List(days.size) { 0 },
-    avgNapMinutesPerDay = List(days.size) { null },
+    awakeMinutesPerDay = List(days.size) { null },
 )
 
 fun buildChartData(
@@ -70,6 +74,7 @@ fun buildChartData(
     naps: List<NapEntity>,
     now: Instant,
     zone: ZoneId,
+    night: NightWindow = NightWindow.Default,
 ): ChartData {
     val indexByDay = days.withIndex().associate { (i, d) -> d to i }
 
@@ -112,8 +117,8 @@ fun buildChartData(
         },
         napSegments = napSegments,
         sleptMinutesPerDay = slept.toList(),
-        avgNapMinutesPerDay = meanLengthPerDay(days, indexByDay, naps, zone) { nap ->
-            nap.startTime to nap.endTime
+        awakeMinutesPerDay = days.map { date ->
+            sleepDay(date, naps, night, zone, now).wakeWindows.takeIf { it.isNotEmpty() }?.sumOf { it.length }
         },
     )
 }

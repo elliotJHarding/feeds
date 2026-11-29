@@ -113,6 +113,10 @@ Foreground polling: refetch on app open/resume plus a ~15 second poll while the 
   and whether the baby slept through it does not change that number.
 - A sticky **Feeds / Both / Naps** filter sits at the sheet's bottom edge, in the thumb arc when
   the sheet is expanded. The day header drops terms it can no longer count under a filter.
+- **The day header counts a feeding session as one feed**, as "7 feeds · 56m". A side switch or a
+  top-up bottle is still one feed to a parent, so there is no separate session count and no
+  bottle volume. The nap terms add an awake total, from the day chart's rule: finished wake
+  windows only, and no wake-up that was not logged.
 
 #### Naps view: awake gaps and night sleep
 
@@ -136,16 +140,20 @@ Foreground polling: refetch on app open/resume plus a ~15 second poll while the 
 
 #### Charts, v2: naps and a window
 
-- **The window is configurable**: 7d / 14d / 30d, in the app bar. 30 is the cap, and the limit is
-  measured rather than chosen. The time-of-day chart gives one column per day out of about 337dp
-  of plot on a 411dp screen, so 30 days leaves 11dp a column against a 5dp mark. At 60 days a
-  column is 5.6dp and the marks touch. A longer window needs that chart to scroll sideways.
+- **The window is configurable**: 7d / 14d / 30d / All, in the app bar. All starts at the first
+  logged event. The column width has a floor, and the floor is measured rather than chosen. The
+  time-of-day chart gives one column per day out of about 337dp of plot on a 411dp screen, so 30
+  days leaves 11dp a column against a 5dp mark. At 60 days a column is 5.6dp and the marks touch.
+  So a column is never narrower than 11dp. A window wider than the screen scrolls sideways and
+  opens on today. The value axis stays still, and all the charts share one scroll, so a day keeps
+  its column down the screen.
 - **The Feeds / Both / Naps filter is the timeline's**, not a second control. `HistoryFilter`
   became `EventFilter` and moved with its pill to `ui/components/`. The pill now carries no
   position of its own; the timeline adds the inset that floats it over the sheet.
 - **Naps are bands behind the feed marks.** A nap is hours where a feed is minutes, so it reads as
   ground rather than as another event on the same scale. Under Naps the trend charts swap to
-  slept minutes per day and average nap length. Under Both all five show, and shortening that is
+  slept minutes per day and time awake per day. Time awake replaced average nap
+  length, and uses the day view's rule for wake windows. Under Both all five show, and shortening that is
   what the filter is for.
 - The series live in `ui/charts/ChartSeries.kt` as pure functions, for the reason the timeline's
   builders do: splitting an event across midnight is where a silently wrong number would live,
@@ -168,15 +176,17 @@ change. The picker is the one control that switches, so the screen has no tabs.
   purple at the two ends and the day naps yellow. The guidance calls this an emphasis chart, and
   a shift in position shows an early, late, short or long nap before any number is read. Only the
   grey lane has a heading. Yellow and purple mean day nap and night everywhere in the app.
-- **Every nap and wake window has a label** with its length and the difference from usual, as
-  "40m · 11m shorter". The words are neutral and use text colour, not red or green, because a
-  longer nap is not always a better nap. Less than 5 minutes from usual shows the length alone: a
-  blank says "as usual", and the only other blank is beside a nap marked "extra", which says why.
-- **Three numbers at the top** give the day against the usual: day sleep, average nap and average
-  wake window. On today they count up to now, against the usual up to the same clock time, and
-  the tile says "usual by now", so a morning never reads as a short day.
-- On today, a now line shows where the day stops, and the wake window in progress shows "so far"
-  with its usual length. After an hour past bedtime the window is no longer open: he is in bed,
+- **Every nap and wake window has a label with its length only**, as "40m". The grey lane
+  already shows the comparison, so the label does not repeat it. The first build added
+  "· 11m shorter", "awake" and "extra" to the labels. The parents asked for these to go.
+- **Three totals at the top** give the day against the usual: day sleep, night sleep and time
+  awake. There are no averages. Night sleep follows the timeline's rule: the night sleeps that
+  start on the day. Awake is the sum of the wake windows with a logged edge at both ends, and
+  the window still open on today. On today the totals count up to now, against the usual up to
+  the same clock time, and the tile says "usual by now", so a morning never reads as a short day.
+  The words are neutral and use text colour, not red or green, because more sleep is not always
+  better.
+- On today, a now line shows where the day stops, and the wake window in progress shows "so far". After an hour past bedtime the window is no longer open: he is in bed,
   and the bed is not logged yet.
 - **Each element answers one of the three questions or it is not there.** The first build had a
   nap count, a legend, woke and bed times as text, "wake-up not logged", "next nap usually …",

@@ -225,6 +225,21 @@ class HistoryTimelineTest {
         assertTrue(awakeGapsBefore(days).isEmpty())
     }
 
+    /** The header's total is the day chart's: wake-up to first nap, between naps, last nap to bed. */
+    @Test
+    fun `a day's awake total runs from the wake-up to bed`() {
+        val naps = listOf(
+            nap(on(22, 19), at(6, 30)),
+            nap(at(9), at(9, 45)),
+            nap(at(13), at(14, 30)),
+            nap(at(19, 15), on(24, 6)),
+        )
+
+        val today = buildDayHistory(emptyList(), naps, zone, NightWindow.Default).first { it.date.dayOfMonth == 23 }
+
+        assertEquals(Duration.ofMinutes(150 + 195 + 285), today.awake)
+    }
+
     // Fixtures
 
     private fun feed(start: Instant, end: Instant?) = FeedEntity(

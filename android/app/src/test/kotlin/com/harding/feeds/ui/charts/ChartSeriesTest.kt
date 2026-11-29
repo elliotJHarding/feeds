@@ -11,7 +11,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -72,33 +71,27 @@ class ChartSeriesTest {
         assertEquals(60, data.sleptMinutesPerDay[2])
     }
 
+    /** Wake-up 06:30, naps 09:00-09:45 and 13:00-14:30, bed 19:15: the day view's windows. */
     @Test
-    fun `average nap length skips an in-progress nap`() {
+    fun `time awake is the day's wake windows, from the wake-up to bed`() {
+        val yesterday = today.minusDays(1)
         val data = build(
             naps = listOf(
-                nap(at(today, 9, 0), at(today, 10, 0)),
-                nap(at(today, 19, 0), end = null),
+                nap(at(yesterday, 19, 30), at(today, 6, 30)),
+                nap(at(today, 9, 0), at(today, 9, 45)),
+                nap(at(today, 13, 0), at(today, 14, 30)),
+                nap(at(today, 19, 15), end = null),
             ),
         )
 
-        assertEquals(60, data.avgNapMinutesPerDay[2])
-    }
-
-    /** Grouped by the day a nap started, not by where its minutes fell. */
-    @Test
-    fun `average nap length counts an overnight nap on the day it started`() {
-        val yesterday = today.minusDays(1)
-        val data = build(naps = listOf(nap(at(yesterday, 22, 0), at(today, 4, 0))))
-
-        assertEquals(360, data.avgNapMinutesPerDay[1])
-        assertNull(data.avgNapMinutesPerDay[2])
+        assertEquals(150 + 195 + 285, data.awakeMinutesPerDay[2])
     }
 
     @Test
-    fun `a day with no naps has no average`() {
+    fun `a day with no wake window known has no awake time, not zero`() {
         val data = build(naps = listOf(nap(at(today, 9, 0), at(today, 10, 0))))
 
-        assertEquals(listOf(null, null, 60), data.avgNapMinutesPerDay)
+        assertEquals(listOf(null, null, null), data.awakeMinutesPerDay)
     }
 
     @Test
@@ -133,7 +126,7 @@ class ChartSeriesTest {
 
         assertEquals(days.size, data.sleptMinutesPerDay.size)
         assertEquals(listOf(0, 0, 0), data.sleptMinutesPerDay)
-        assertEquals(listOf(null, null, null), data.avgNapMinutesPerDay)
+        assertEquals(listOf(null, null, null), data.awakeMinutesPerDay)
         assertEquals(emptyChartData(days), data)
     }
 

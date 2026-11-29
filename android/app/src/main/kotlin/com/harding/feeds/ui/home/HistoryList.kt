@@ -125,7 +125,7 @@ fun HistoryList(
     }
 
     // The filter pill floats over the bottom of this list, so the last rows need room to clear
-    // it - otherwise the oldest feed of the window is permanently unreadable behind it.
+    // it - otherwise the oldest feed is permanently unreadable behind it.
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = FloatingFilterClearance),
@@ -199,14 +199,10 @@ private fun daySummary(day: DayHistory): String {
     val terms = mutableListOf<String>()
 
     if (day.feeds.isNotEmpty()) {
-        val sessionCount = day.items.count { it is TimelineItem.Feeding }
-        terms += counted(sessionCount, "session")
-        terms += counted(day.feeds.size, "feed")
+        // A session counts as one feed: a side switch or a top-up bottle is still one feed to a
+        // parent. Bottles have zero duration, so they never inflate the time total.
+        terms += counted(day.items.count { it is TimelineItem.Feeding }, "feed")
         terms += formatHoursMinutes(completedFeedTotal(day.feeds))
-        // Bottles have zero duration so they never inflate the time total; their volume gets
-        // its own term instead, shown only on days that had bottles.
-        val bottleMl = day.feeds.filter { it.type == FeedType.bOTTLE }.sumOf { it.amountMl ?: 0 }
-        if (bottleMl > 0) terms += "$bottleMl ml"
     }
 
     // Night sleep is summed apart from the day's naps. One total would hide the number a
@@ -218,6 +214,7 @@ private fun daySummary(day: DayHistory): String {
         // "slept" rather than a bare duration, so the term self-describes next to the feed
         // total without having to relabel that one.
         terms += "slept ${formatHoursMinutes(completedNapTotal(dayNaps.map { it.nap }))}"
+        if (day.awake > Duration.ZERO) terms += "awake ${formatHoursMinutes(day.awake)}"
     }
     if (nightSleeps.isNotEmpty()) {
         terms += "night ${formatHoursMinutes(completedNapTotal(nightSleeps.map { it.nap }))}"

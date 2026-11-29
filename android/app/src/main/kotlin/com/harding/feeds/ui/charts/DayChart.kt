@@ -51,14 +51,11 @@ import kotlinx.coroutines.launch
  *
  * Time runs down the screen, because a phone is tall. Two lanes share that one scale. The usual
  * day is grey and the day itself is in colour, so a nap that is early, late, short or long shows
- * as a shift in position before any number is read. The labels beside the lanes then say how much.
+ * as a shift in position before any number is read. The labels beside the lanes give each nap
+ * and wake window its length, and no more: the grey lane already shows the comparison.
  *
- * Every element here answers one of three questions: when does he usually nap, how does each nap
- * and wake window compare, and how does the day's average compare. Anything that answered none of
- * them, or repeated what a bar already shows, was taken out.
- *
- * The comparison words are neutral and wear text colour, never red or green. A longer nap is not
- * a better nap, and the chart does not say that it is.
+ * The comparison under each total wears text colour, never red or green. A longer nap is not a
+ * better nap, and the chart does not say that it is.
  */
 @Composable
 fun DayPages(state: DayViews, modifier: Modifier = Modifier) {
@@ -115,9 +112,8 @@ private fun DayPage(view: DayView, axis: Span) {
 }
 
 /**
- * The day's averages over the usual ones, which is the question the chart cannot answer at a
- * glance. Day sleep stays with them: it is the one total a parent quotes, and summing bars by eye
- * does not give it. The nap count does not: the bars already show it.
+ * The day's three totals over the usual ones: day sleep, night sleep and time awake. These are
+ * the numbers a parent quotes, and summing bars by eye does not give them. Averages are not here.
  */
 @Composable
 private fun StatsRow(view: DayView) {
@@ -126,9 +122,9 @@ private fun StatsRow(view: DayView) {
     // On today both sides stop at now, and the tile says so, so a morning never reads as a short day.
     val prefix = if (view.now != null) "usual by now" else "usual"
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatTile("Day sleep", hm(day.slept), usual?.slept?.let { "$prefix ${hm(it)}" }, Modifier.weight(1f))
-        StatTile("Avg nap", day.meanNap?.let(::hm) ?: "-", usual?.meanNap?.let { "$prefix ${hm(it)}" }, Modifier.weight(1f))
-        StatTile("Avg awake", day.meanAwake?.let(::hm) ?: "-", usual?.meanAwake?.let { "$prefix ${hm(it)}" }, Modifier.weight(1f))
+        StatTile("Day sleep", hm(day.daySleep), usual?.daySleep?.let { "$prefix ${hm(it)}" }, Modifier.weight(1f))
+        StatTile("Night sleep", hm(day.nightSleep), usual?.nightSleep?.let { "$prefix ${hm(it)}" }, Modifier.weight(1f))
+        StatTile("Awake", hm(day.awake), usual?.awake?.let { "$prefix ${hm(it)}" }, Modifier.weight(1f))
     }
 }
 
@@ -304,43 +300,19 @@ internal fun spreadLabels(centres: List<Float>, heights: List<Float>, gap: Float
     return tops.toList()
 }
 
-/** One label per nap and per wake window: the two comparisons a parent asked for, and no others. */
+/** One label per nap and per wake window: its length, and "so far" while it still runs. */
 private fun chartLabels(view: DayView): List<ChartLabel> = buildList {
     view.naps.forEach { nap ->
-        val length = hm(nap.span.length)
-        val text = when {
-            nap.inProgress -> "napping · $length so far"
-            nap.usual != null -> length + versus(nap.span.length, nap.usual.length)
-            view.usual != null -> "$length · extra"
-            else -> length
-        }
-        add(ChartLabel((nap.span.start + nap.span.end) / 2, text, strong = true))
+        add(ChartLabel(nap.span.centre, length(nap.span, nap.inProgress), strong = true))
     }
     view.wakes.forEach { wake ->
-        val length = hm(wake.span.length)
-        val text = when {
-            wake.open -> "awake $length so far" + wake.usual?.let { " · usually ${hm(it)}" }.orEmpty()
-            wake.usual != null -> "awake $length" + versus(wake.span.length, wake.usual)
-            else -> "awake $length"
-        }
-        add(ChartLabel((wake.span.start + wake.span.end) / 2, text, strong = false))
+        add(ChartLabel(wake.span.centre, length(wake.span, wake.open), strong = false))
     }
 }
 
-/** Closer than this to the usual says nothing: a five-minute difference is logging noise. */
-private const val SAME_MINUTES = 5
+private val Span.centre: Int get() = (start + end) / 2
 
-/**
- * " · 11m shorter", or nothing when it is about the usual length. Nothing is enough: a label with
- * no comparison is either about usual or beside a nap marked "extra", which says why.
- */
-private fun versus(actual: Int, usual: Int): String {
-    val difference = actual - usual
-    return when {
-        abs(difference) < SAME_MINUTES -> ""
-        difference > 0 -> " · ${hm(difference)} longer"
-        else -> " · ${hm(-difference)} shorter"
-    }
-}
+private fun length(span: Span, running: Boolean): String =
+    hm(span.length) + if (running) " so far" else ""
 
 private fun hm(minutes: Int): String = formatHoursMinutes(Duration.ofMinutes(minutes.toLong()))

@@ -30,20 +30,19 @@ import kotlinx.coroutines.flow.stateIn
 class ChartsViewModel(container: AppContainer) : ViewModel() {
 
     /**
-     * How far back the charts look.
+     * How far back the charts look, and how the captions name that span. Null days is all history,
+     * back to the first logged event.
      *
-     * 30 days is the top of the range, and the limit is measured rather than chosen. The
-     * time-of-day chart gives one column per day out of about 337dp of plot on a 411dp screen,
-     * so 30 days leaves 11dp a column against a 5dp mark. At 60 days a column is 5.6dp and the
-     * marks touch; at 90 they overlap. A longer window needs that chart to scroll sideways,
-     * which is a separate piece of work.
+     * A window longer than the screen holds scrolls sideways, at no less than the column width
+     * that 30 days gets on a phone: about 11dp against a 5dp mark. See [DayColumns].
      */
-    enum class Window(val days: Long, val label: String) {
+    enum class Window(val days: Long?, val label: String, val span: String) {
         /** The day view: one day against the usual day. See DaySeries.kt. */
-        DAY(1, "1d"),
-        WEEK(7, "7d"),
-        FORTNIGHT(14, "14d"),
-        MONTH(30, "30d"),
+        DAY(1, "1d", "the last day"),
+        WEEK(7, "7d", "the last 7 days"),
+        FORTNIGHT(14, "14d", "the last 14 days"),
+        MONTH(30, "30d", "the last 30 days"),
+        ALL(null, "All", "all history"),
     }
 
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -62,21 +61,27 @@ class ChartsViewModel(container: AppContainer) : ViewModel() {
         filterState.value = next
     }
 
+    private val night = container.babyRepository.babies().map { NightWindow.of(it.firstOrNull()) }
+
     val data: StateFlow<ChartData> = windowState
         .flatMapLatest { window ->
-            val days = daysFor(window)
+            val days = window.days?.let(::lastDays)
+            val from = days?.let(::from) ?: Instant.EPOCH
+            val to = to(lastDays(1))
             combine(
-                container.feedRepository.feedsBetween(from(days), to(days)),
-                container.napRepository.napsBetween(from(days), to(days)),
-            ) { feeds, naps -> buildChartData(days, feeds, naps, Instant.now(), zone) }
+                container.feedRepository.feedsBetween(from, to),
+                container.napRepository.napsBetween(from, to),
+                night,
+            ) { feeds, naps, night ->
+                val starts = feeds.map { it.startTime } + naps.map { it.startTime }
+                buildChartData(days ?: daysSince(starts.minOrNull()), feeds, naps, Instant.now(), zone, night)
+            }
         }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            emptyChartData(daysFor(Window.FORTNIGHT)),
+            emptyChartData(lastDays(14)),
         )
-
-    private val night = container.babyRepository.babies().map { NightWindow.of(it.firstOrNull()) }
 
     /** Today's view draws a "now" line and counts "so far", so it moves on once a minute. */
     private val minutes = flow {
@@ -110,6 +115,13 @@ class ChartsViewModel(container: AppContainer) : ViewModel() {
 
     private fun to(days: List<LocalDate>) = days.last().plusDays(1).atStartOfDay(zone).toInstant()
 
-    private fun daysFor(window: Window): List<LocalDate> =
-        LocalDate.now(zone).let { today -> (window.days - 1 downTo 0L).map(today::minusDays) }
+    private fun lastDays(count: Long): List<LocalDate> =
+        LocalDate.now(zone).let { today -> (count - 1 downTo 0L).map(today::minusDays) }
+
+    /** Every day from the one [first] falls on to today. With nothing logged, today alone. */
+    private fun daysSince(first: Instant?): List<LocalDate> {
+        val today = LocalDate.now(zone)
+        val start = first?.atZone(zone)?.toLocalDate()?.coerceAtMost(today) ?: today
+        return generateSequence(start) { it.plusDays(1) }.takeWhile { it <= today }.toList()
+    }
 }

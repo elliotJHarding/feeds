@@ -40,6 +40,8 @@ data class SleepDay(
     val napping: Boolean,
     /** The start of the night's first sleep, or null when it is not logged yet. */
     val bed: Int?,
+    /** The night sleeps that start on this day: the early morning and the evening. */
+    val nights: List<Span> = emptyList(),
 ) {
     /** The awake stretches with a logged edge at both ends. Two naps that overlap leave none. */
     val wakeWindows: List<Span>
@@ -63,7 +65,7 @@ data class UsualDay(
 )
 
 /** A day's headline numbers, in minutes. */
-data class DayStats(val slept: Int, val meanNap: Int?, val meanAwake: Int?)
+data class DayStats(val daySleep: Int, val nightSleep: Int, val awake: Int)
 
 data class NapComparison(val span: Span, val usual: UsualNap?, val inProgress: Boolean)
 
@@ -176,6 +178,9 @@ fun sleepDay(
         naps = dayNaps.map { Span(minute(it.startTime), minute(it.endTime ?: now)) },
         napping = napping,
         bed = bed?.let(::minute),
+        nights = nightSleeps
+            .filter { it.startTime.atZone(zone).toLocalDate() == date }
+            .map { Span(minute(it.startTime), minute(it.endTime ?: now)) },
     )
 }
 
@@ -189,21 +194,23 @@ fun buildDayView(day: SleepDay, usualDays: List<SleepDay>, now: Int?, openUntil:
     val usual = usualDay(logged)
     val match = usual?.let { matchNaps(day.naps, it.naps) } ?: List(day.naps.size) { null }
     val until = now ?: Int.MAX_VALUE
+    val wakes = wakeComparisons(day, match, usual, now?.takeIf { it <= openUntil })
     return DayView(
         day = day,
         usual = usual,
         naps = day.naps.mapIndexed { i, span ->
             NapComparison(span, match[i]?.let { usual!!.naps[it] }, day.napping && i == day.naps.lastIndex)
         },
-        wakes = wakeComparisons(day, match, usual, now?.takeIf { it <= openUntil }),
+        wakes = wakes,
         now = now,
-        stats = day.stats(until),
+        // The wake window still open on today is awake time too, and only [wakes] holds it.
+        stats = day.stats(until).copy(awake = wakes.sumOf { it.span.length }),
         usualStats = logged.takeIf { it.isNotEmpty() }?.let { days ->
             val stats = days.map { it.stats(until) }
             DayStats(
-                slept = stats.map { it.slept }.median(),
-                meanNap = stats.mapNotNull { it.meanNap }.medianOrNull(),
-                meanAwake = stats.mapNotNull { it.meanAwake }.medianOrNull(),
+                daySleep = stats.map { it.daySleep }.median(),
+                nightSleep = stats.map { it.nightSleep }.median(),
+                awake = stats.map { it.awake }.median(),
             )
         },
     )
@@ -278,15 +285,14 @@ fun matchNaps(naps: List<Span>, usual: List<UsualNap>): List<Int?> {
 }
 
 /** A day's numbers from what happened before [until], so today compares fairly with the other days. */
-fun SleepDay.stats(until: Int = Int.MAX_VALUE): DayStats {
-    val begun = naps.filter { it.start < until }
-    val finished = naps.filterIndexed { i, nap -> nap.end <= until && !(napping && i == naps.lastIndex) }
-    return DayStats(
-        slept = begun.sumOf { minOf(it.end, until) - it.start },
-        meanNap = finished.map { it.length }.meanOrNull(),
-        meanAwake = wakeWindows.filter { it.end <= until }.map { it.length }.meanOrNull(),
-    )
-}
+fun SleepDay.stats(until: Int = Int.MAX_VALUE) = DayStats(
+    daySleep = naps.minutesBefore(until),
+    nightSleep = nights.minutesBefore(until),
+    awake = wakeWindows.minutesBefore(until),
+)
+
+private fun List<Span>.minutesBefore(until: Int): Int =
+    filter { it.start < until }.sumOf { minOf(it.end, until) - it.start }
 
 private fun wakeComparisons(day: SleepDay, match: List<Int?>, usual: UsualDay?, now: Int?): List<WakeComparison> {
     // An edge of a wake window, with its place in the usual day: -1 is the wake-up, the nap
@@ -315,8 +321,6 @@ private fun wakeComparisons(day: SleepDay, match: List<Int?>, usual: UsualDay?, 
 
 private fun minuteOfDay(t: Instant, date: LocalDate, zone: ZoneId): Int =
     Duration.between(date.atStartOfDay(zone).toInstant(), t).toMinutes().toInt()
-
-private fun List<Int>.meanOrNull(): Int? = if (isEmpty()) null else sum() / size
 
 private fun List<Int>.medianOrNull(): Int? = if (isEmpty()) null else median()
 
