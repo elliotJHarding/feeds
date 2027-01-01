@@ -62,7 +62,7 @@ android {
             isMinifyEnabled = false
             // Released build talks to the deployed server over HTTPS (debug keeps the
             // LAN/emulator URL from feeds.apiBaseUrl in defaultConfig).
-            buildConfigField("String", "API_BASE_URL", "\"https://feeds.grubplanner.co.uk/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://feeds.elliotharding.dev/api/\"")
         }
     }
 

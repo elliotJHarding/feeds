@@ -1,10 +1,12 @@
 # Feeds ingress — mirrors meals_cluster/infrastructure/ingress/ingress.yaml
 # (nginx ingress class + cert-manager letsencrypt-prod issuer).
 #
-# HOST IS A PLACEHOLDER: replace feeds.REPLACE-ME with the real host
-# (e.g. feeds.grubplanner.co.uk) in BOTH the tls.hosts list and rules.host.
-# PREREQUISITE (else 404 / cert failure): a DNS A/CNAME record for the chosen
-# host pointing at the cluster ingress, so cert-manager can issue feeds-tls-cert.
+# feeds.elliotharding.dev is the current host. feeds.grubplanner.co.uk is the
+# retired host: app versions up to 1.7 have it compiled in, so remove it only after
+# every phone runs a later version and Google Home uses the new host.
+# Each host has its own certificate, so a failure on one does not affect the other.
+# PREREQUISITE (else cert failure): a DNS A record for each host pointing at the
+# cluster ingress, so cert-manager can issue its certificate.
 #
 # Only /api/ is routed — feeds has no web client (Android app only).
 apiVersion: networking.k8s.io/v1
@@ -24,9 +26,22 @@ spec:
   ingressClassName: nginx
   tls:
   - hosts:
+    - feeds.elliotharding.dev
+    secretName: feeds-elliotharding-dev-tls-cert
+  - hosts:
     - feeds.grubplanner.co.uk
     secretName: feeds-tls-cert
   rules:
+  - host: feeds.elliotharding.dev
+    http:
+      paths:
+      - path: /api/
+        pathType: Prefix
+        backend:
+          service:
+            name: feeds
+            port:
+              number: 80
   - host: feeds.grubplanner.co.uk
     http:
       paths:

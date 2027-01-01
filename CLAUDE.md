@@ -96,7 +96,7 @@ for Google sign-in.
 Build config comes from `android/gradle.properties`:
 - `feeds.apiBaseUrl` → `BuildConfig.API_BASE_URL` for the **debug** build (`10.0.2.2:8080` reaches
   the host from the emulator; a physical device needs the Mac's LAN IP). The **release** build
-  overrides this to `https://feeds.grubplanner.co.uk/api/` in `build.gradle.kts`.
+  overrides this to `https://feeds.elliotharding.dev/api/` in `build.gradle.kts`.
 - `feeds.googleWebClientId` → `BuildConfig.GOOGLE_WEB_CLIENT_ID` (the shared Google **Web** client
   id, used as the sign-in `serverClientId` and the server's token audience — both builds).
 
