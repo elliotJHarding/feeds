@@ -1,5 +1,5 @@
 # Build the feeds server image, mirroring meals_server's workflow.
-# Builds on GitHub runners (no local Docker) and pushes to grubplanner.co.uk:32000.
+# Builds on GitHub runners (no local Docker) and pushes to registry.elliotharding.dev:32000.
 # It does NOT roll the deployment - see the note at the end of this file. The pod
 # keeps running its current image until somebody rolls it by hand, which is what
 # makes "server first, app second" controllable.

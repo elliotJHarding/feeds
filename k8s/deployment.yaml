@@ -31,7 +31,7 @@ spec:
       - name: feeds
         # Same tagging convention as meals: :latest + imagePullPolicy Always,
         # so "deploy" = re-push the image and restart the pod.
-        image: grubplanner.co.uk:32000/feeds:latest
+        image: registry.elliotharding.dev:32000/feeds:latest
         imagePullPolicy: Always
         env:
         # Database configuration — DB_URL is host:port/db (the jdbc:postgresql://

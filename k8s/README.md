@@ -7,7 +7,7 @@ out-of-band, exactly as meals does it.
 
 ## Layout
 
-- `deployment.yaml` — feeds server, image `grubplanner.co.uk:32000/feeds:latest`
+- `deployment.yaml` — feeds server, image `registry.elliotharding.dev:32000/feeds:latest`
 - `service.yaml` — ClusterIP, 80 -> 8080
 - `ingress.yaml` — nginx + cert-manager, host is a `feeds.REPLACE-ME` placeholder
 - `argocd-application.yaml` — ArgoCD Application pointing at this repo's `k8s/` path
@@ -31,7 +31,7 @@ note the connection pooler host, database name, and the pooler username
 `deployment.yaml` — the `jdbc:postgresql://` prefix lives in the server's
 `application.properties`, as in meals.
 
-Pick the host: decide the real hostname (e.g. `feeds.grubplanner.co.uk`),
+Pick the host: decide the real hostname (`feeds.elliotharding.dev`),
 replace `feeds.REPLACE-ME` in `ingress.yaml`, and add a DNS A/CNAME record
 pointing at the cluster ingress. cert-manager (issuer `letsencrypt-prod`)
 then issues `feeds-tls-cert`. Without the DNS record the host 404s and the
@@ -56,11 +56,11 @@ Same flow as meals DEPLOY.md.
 
 Build and push the server image (from `server/`; `bootBuildImage` is expected
 to be configured like the meals server — `publish = true`, image name
-`grubplanner.co.uk:32000/feeds:latest`, registry credentials from env):
+`registry.elliotharding.dev:32000/feeds:latest`, registry credentials from env):
 
 ```bash
 export REGISTRY_USER=... REGISTRY_PASSWORD=...
-./gradlew bootBuildImage   # builds AND publishes to grubplanner.co.uk:32000 — not a local-only build
+./gradlew bootBuildImage   # builds AND publishes to registry.elliotharding.dev:32000 — not a local-only build
 ```
 
 Register the app with ArgoCD (first time only):
@@ -88,47 +88,17 @@ In practice the server image is built by GitHub Actions (`.github/workflows/buil
 on push to `main`, not locally — a local Apple-Silicon build produces an arm64 image the amd64
 cluster can't run (`exec format error`). The commands above still work on an amd64 host.
 
-## Registry TLS cert — recurring gotcha (re-expires ~every 90 days)
+## Registry
 
-The cluster registry `grubplanner.co.uk:32000` serves TLS from a **static** Let's Encrypt cert in
-secret `registry-certs` (namespace `container-registry`). Nothing renews it, so it lapses roughly
-every 90 days and **all pushes fail** (feeds *and* meals) with:
+The registry `registry.elliotharding.dev:32000` belongs to the `hestia-cluster` repository
+(`platform/registry/`). cert-manager renews its certificate, and a monthly CronJob restarts the
+registry to load it.
 
-```
-curl: (60) SSL certificate problem: certificate has expired
-```
-
-Quick fix — copy the cluster's still-valid ingress cert (`default/tls-cert`, auto-renewed by
-cert-manager, and it covers `grubplanner.co.uk`) into `registry-certs`, then restart the registry:
-
-```bash
-kubectl get secret tls-cert -n default -o jsonpath='{.data.tls\.crt}' | base64 -d > /tmp/tls.crt
-kubectl get secret tls-cert -n default -o jsonpath='{.data.tls\.key}' | base64 -d > /tmp/tls.key
-kubectl create secret tls registry-certs --cert=/tmp/tls.crt --key=/tmp/tls.key \
-  -n container-registry --dry-run=client -o yaml | kubectl apply -f -
-kubectl rollout restart deployment/registry -n container-registry
-rm -f /tmp/tls.crt /tmp/tls.key
-# verify (no -k): curl -sS https://grubplanner.co.uk:32000/v2/ -> HTTP 200
-```
-
-**The quick fix buys less than 90 days, and the amount varies.** The copy inherits the source
-cert's expiry rather than starting a fresh 90 days. Applied on 12 Sep 2026, the copied cert ran
-to 19 Oct 2026 only - 37 days - because `default/tls-cert` was itself seven weeks old. Check the
-`notAfter` you are copying before you assume when the next lapse is due:
-
-```bash
-kubectl get secret tls-cert -n default -o jsonpath='{.data.tls\.crt}' | base64 -d \
-  | openssl x509 -noout -dates
-```
-
-Known lapses: expired 20 Aug 2026, found 12 Sep 2026 when a release push failed. It had been
-broken for 23 days, and it stops meals deploying as well as feeds. Nothing alerts on it - the
-only sign is a red GitHub Actions run, and only when somebody tries to deploy.
-
-Permanent fix (not yet done): have cert-manager manage `registry-certs` (an `Issuer` in the
-`container-registry` namespace + a `Certificate`, or a cert reflector mirroring `default/tls-cert`)
-so it auto-renews and this stops recurring. Worth doing: the quick fix is now known to buy as
-little as five weeks.
+Pulls need a login. The `default` service account holds it as the pull secret `registry-pull`,
+which is not in Git. Kubernetes adds that secret only when it creates a pod. After a change to the
+registry login, restart every deployment that pulls from the registry. If you do not, an older pod
+fails with `ImagePullBackOff` at its next restart. That took feeds down from 29 December 2026 to
+1 January 2027.
 
 ## Deviations from the meals manifests
 

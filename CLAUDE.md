@@ -167,9 +167,11 @@ is `elliotjharding/feeds` (public); git ops use the personal account via the `gi
 alias (the machine's default `git@github.com` is a work account). `main` is the trunk.
 
 - **Server**: push to `main` → `.github/workflows/build-image.yml` runs `bootBuildImage` on an amd64
-  runner and pushes `grubplanner.co.uk:32000/feeds:latest`. ArgoCD (Application `feeds`, tracks
+  runner and pushes `registry.elliotharding.dev:32000/feeds:latest`. ArgoCD (Application `feeds`, tracks
   `main`) syncs `k8s/`. To roll a new image: `kubectl rollout restart deployment/feeds -n default`
-  using the cluster kubeconfig at repo root `./kubeconfig` (gitignored; API on `:16443`).
+  through the SSH tunnel `../meals/.localdev/hestia-cluster-tunnel.sh`, with
+  `KUBECONFIG=~/token/hestia-cluster-admin.kubeconfig`. Port 16443 is closed to the internet, so the
+  old `./kubeconfig` at the repo root does not connect.
 - **App release**: bump `versionName`/`versionCode`, then `git tag vX && git push origin vX` →
   `.github/workflows/release-apk.yml` builds+signs the APK and publishes it to GitHub Releases.
   Stable install link: `https://github.com/elliotjharding/feeds/releases/latest/download/feeds.apk`.
